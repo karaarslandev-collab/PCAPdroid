@@ -17,45 +17,29 @@
  * Copyright 2021-22 - Emanuele Faranda
  */
 
-#include "pcapd/pcapd.c"
-#define TEST_PCAP "/tmp/fuzz_test_target.pcap"
-
+#include "pcapd/pcapd_priv.h"
 
 /* ******************************************************* */
 
-static int bufferToFile(const uint8_t *Data, size_t Size) {
-  FILE *fd;
-
-  fd = fopen(TEST_PCAP, "wb");
-  if(fd == NULL) {
-    perror("fopen failed");
-    return -1;
-  }
-
-  if(fwrite(Data, 1, Size, fd) != Size) {
-    fclose(fd);
-    return -1;
-  }
-
-  fclose(fd);
-  return 0;
-}
-
-/* ******************************************************* */
+#include "fuzz_utils.c"
 
 int LLVMFuzzerTestOneInput(const uint8_t *Data, size_t Size) {
   pcapd_conf_t conf;
+  char *pcap_path;
 
-  if(bufferToFile(Data, Size) != 0)
+  if(!(pcap_path = buffer_to_tmpfile(Data, Size)))
     return -1;
 
   init_conf(&conf);
-  conf.ifnames[0] = strdup(TEST_PCAP);
+  conf.ifnames[0] = strdup(pcap_path);
   conf.num_interfaces = 1;
   conf.no_client = 1;
 
   loglevel = ANDROID_LOG_FATAL;
   run_pcap_dump(&conf);
+
+  unlink(pcap_path);
+  free(pcap_path);
 
   return 0;
 }
